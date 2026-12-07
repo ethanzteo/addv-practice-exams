@@ -156,3 +156,36 @@ class serialalu_input_monitor extends uvm_monitor;
 			expected_transaction.operand_a + expected_transaction.operand_b;
 	endfunction: predictor
 endclass: serialalu_input_monitor
+
+class serialalu_coverage_collector extends uvm_subscriber #(serialalu_transaction);
+	`uvm_component_utils(serialalu_coverage_collector)
+
+	serialalu_transaction expected_transaction;
+
+	virtual serialalu_if vif;
+
+	// Coverage
+	//NOTE: Verilator doesn't support coverpoint referencing enclosing class member.
+	//So, we can't have this style of coverpoints: txn.operand_b.
+	//So, we have to pass the variables to cover to the sample().
+	covergroup serialalu_cg with function sample(
+		bit [1:0] sampled_operand_a,
+		bit [1:0] sampled_operand_b
+	);
+		operand_a_cp: coverpoint sampled_operand_a;
+		operand_b_cp: coverpoint sampled_operand_b;
+		cross operand_a_cp, operand_b_cp;
+	endgroup: serialalu_cg
+
+	function new(string name, uvm_component parent);
+		super.new(name, parent);
+		serialalu_cg = new;
+	endfunction: new
+
+	task write(serialalu_transaction expected_transaction);	
+		serialalu_cg.sample(
+			expected_transaction.operand_a,
+			expected_transaction.operand_b
+		);
+	endtask: write
+endclass
